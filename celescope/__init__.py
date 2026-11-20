@@ -21,6 +21,7 @@ ASSAY_LIST = [
     "ffpe",
     "space",
     "space_tag",
+    "flv_CR",
 ]
 
 ROOT_PATH = os.path.dirname(__file__)
@@ -40,6 +41,7 @@ RELEASED_ASSAYS = [
     "ffpe",
     "space",
     "space_tag",
+    "flv_CR",
 ]
 
 # argument help

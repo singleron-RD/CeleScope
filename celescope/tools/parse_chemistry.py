@@ -455,7 +455,7 @@ class AutoFlv(Auto):
         """
         Returns: chemistry or None
         """
-        for chemistry in ["flv", "flv-V2"]:
+        for chemistry in ["flv", "flv-V2", "bulk_vdj"]:
             if self.is_valid_bc(seq, chemistry):
                 return chemistry
 
@@ -470,6 +470,8 @@ def get_chemistry(assay: str, args_chemistry: str, fq1_list: list) -> str:
             return AutoSpace(fq1_list).get_chemistry()
         elif assay == "bulk_rna":
             return AutoBulkRNA(fq1_list).get_chemistry()
+        elif assay == "flv_CR":
+            return AutoFlv(fq1_list).get_chemistry()
         else:
             return AutoRNA(fq1_list).get_chemistry()
     else:
