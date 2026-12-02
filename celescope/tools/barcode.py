@@ -9,6 +9,8 @@ from celescope.chemistry_dict import chemistry_dict
 from celescope.tools import utils
 from celescope.tools.step import Step, s_common
 
+BARCODE_LENGTH_THRESHOLD = 8
+
 
 class Barcode(Step):
     def __init__(self, args, display_title=None):
@@ -22,8 +24,17 @@ class Barcode(Step):
             self.chemistry, args.pattern, args.whitelist
         )
 
+        self.barcode_mismatch = args.barcode_mismatch
+        if (
+            self.barcode_mismatch > 0
+            and min(slice.stop - slice.start for slice in self.pattern_dict["C"])
+            < BARCODE_LENGTH_THRESHOLD
+        ):
+            self.barcode_mismatch = 0
         self.raw_list, self.mismatch_list = (
-            parse_chemistry.create_mismatch_origin_dicts_from_whitelists(self.bc, 1)
+            parse_chemistry.create_mismatch_origin_dicts_from_whitelists(
+                self.bc, self.barcode_mismatch
+            )
         )
         # v3
         self.offset_runner = parse_chemistry.AutoRNA(self.fq1_list)
@@ -95,7 +106,7 @@ class Barcode(Step):
             name="Corrected Reads",
             value=corrected_reads,
             total=raw_reads,
-            help_info="Reads with barcodes that are not in the whitelist but are within one Hamming distance of it",
+            help_info=f"Reads with barcodes that are not in the whitelist but are within {self.barcode_mismatch} Hamming distance of it",
         )
         if not cb_quality_counter:
             q30_cb = q30_umi = 0
@@ -156,6 +167,14 @@ def get_opts_barcode(parser, sub_program=True):
     parser.add_argument(
         "--whitelist",
         help="Cell barcode whitelist file path, one cell barcode per line.",
+    )
+    parser.add_argument(
+        "--barcode_mismatch",
+        help="Allowed number of mismatches for each barcode segment. "
+        f"Forced to 0 if any barcode segment is shorter than {BARCODE_LENGTH_THRESHOLD} bp. "
+        "Corrected reads metric counts barcodes not in the whitelist but within this Hamming distance of it.",
+        type=int,
+        default=1,
     )
     if sub_program:
         parser.add_argument(

@@ -1,6 +1,6 @@
 import os
 
-__VERSION__ = "2.15.6"
+__VERSION__ = "2.15.7"
 __version__ = __VERSION__
 
 ASSAY_LIST = [
@@ -21,6 +21,7 @@ ASSAY_LIST = [
     "ffpe",
     "space",
     "space_tag",
+    "flv_CR",
 ]
 
 ROOT_PATH = os.path.dirname(__file__)
@@ -40,6 +41,7 @@ RELEASED_ASSAYS = [
     "ffpe",
     "space",
     "space_tag",
+    "flv_CR",
 ]
 
 # argument help

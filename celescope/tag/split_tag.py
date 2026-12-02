@@ -14,11 +14,13 @@ import scipy.sparse as sp_sparse
 import pysam
 import pandas as pd
 import numpy as np
+import scanpy as sc
 
 from celescope.tools import utils
 from celescope.tools.step import Step, s_common
-from celescope.tools.__init__ import FILTERED_MATRIX_DIR_SUFFIX
+from celescope.tools.__init__ import FILTERED_MATRIX_DIR_SUFFIX, OUTS_DIR
 from celescope.__init__ import HELP_DICT
+from celescope.dynaseq.__init__ import DYNA_MATRIX_DIR_SUFFIX
 from celescope.tools.matrix import CountMatrix
 from celescope.tools.plotly_plot import Umap_plot
 
@@ -214,7 +216,11 @@ class Split_tag(Step):
 
     ## Output
     - `matrix/` Matrix files of each tag.(Optional)
+    - `cite/{tag}_citeseq.mtx.gz` Cite-seq UMI matrix of each tag.(Optional)
     - `fastq/` Fastq files of each tag.(Optional)
+    - `dynaseq/{sample}.h5ad` Dynaseq h5ad file with a `tag` column in `obs`.(Optional)
+    - `dynaseq/{tag}_labeled_feature_bc_matrix/` Labeled matrix files of each tag.(Optional)
+    - `dynaseq/{tag}_unlabeled_feature_bc_matrix/` Unlabeled matrix files of each tag.(Optional)
     """
 
     def __init__(self, args, display_title=None):
@@ -226,6 +232,8 @@ class Split_tag(Step):
             or args.split_vdj
             or args.split_fl_vdj
             or args.split_atac
+            or args.split_cite
+            or args.split_dynaseq
         ):
             return
 
@@ -299,6 +307,49 @@ class Split_tag(Step):
                 f"{args.atac_dir}/outs/*_filtered_peak_count.h5"
             )[0]
             self.umap_coord = glob.glob(f"{args.atac_dir}/outs/umap_coord.tsv")[0]
+
+        if args.split_cite:
+            if not utils.check_arg_not_none(args, "cite_dir"):
+                sys.exit("must provide --cite_dir to use --split_cite")
+            if not os.path.isdir(args.cite_dir):
+                sys.exit(f"--cite_dir does not exist: {args.cite_dir}")
+            self.cite_outdir = f"{args.outdir}/cite/"
+            utils.check_mkdir(self.cite_outdir)
+            cite_mtx_list = glob.glob(
+                f"{args.cite_dir}/*/outs/{args.sample}_citeseq.mtx.gz"
+            )
+            if not cite_mtx_list:
+                sys.exit(
+                    f"No citeseq matrix found in {args.cite_dir}: "
+                    f"expected *{OUTS_DIR}/{args.sample}_citeseq.mtx.gz "
+                    f"(run celescope citeseq first)"
+                )
+            self.cite_mtx = cite_mtx_list[0]
+
+        if args.split_dynaseq:
+            if not utils.check_arg_not_none(args, "dynaseq_dir"):
+                sys.exit("must provide --dynaseq_dir to use --split_dynaseq")
+            if not os.path.isdir(args.dynaseq_dir):
+                sys.exit(f"--dynaseq_dir does not exist: {args.dynaseq_dir}")
+            self.dynaseq_outdir = f"{args.outdir}/dynaseq/"
+            utils.check_mkdir(self.dynaseq_outdir)
+            self.dynaseq_outs = f"{args.dynaseq_dir}/{OUTS_DIR}"
+            self.dynaseq_h5ad = f"{self.dynaseq_outs}/{args.sample}.h5ad"
+            if not os.path.isfile(self.dynaseq_h5ad):
+                sys.exit(
+                    f"No dynaseq h5ad found: {self.dynaseq_h5ad} "
+                    f"(run celescope dynaseq first)"
+                )
+            self.dynaseq_matrix_dirs = {
+                suffix: f"{self.dynaseq_outs}/{suffix}"
+                for suffix in DYNA_MATRIX_DIR_SUFFIX
+            }
+            for suffix, matrix_dir in self.dynaseq_matrix_dirs.items():
+                if not os.path.isdir(matrix_dir):
+                    sys.exit(
+                        f"No dynaseq {suffix} matrix found: {matrix_dir} "
+                        f"(run celescope dynaseq first)"
+                    )
 
     @utils.add_log
     def write_r2_fastq_files(self):
@@ -517,6 +568,46 @@ class Split_tag(Step):
         umap_tag.get_plotly_div()
         umap_cluster._fig.write_html(f"{self.atac_outdir}/umap_cluster.html")
         umap_tag._fig.write_html(f"{self.atac_outdir}/umap_tag.html")
+    def split_cite(self):
+        df_cite = pd.read_csv(self.cite_mtx, sep="\t", index_col=0)
+        for tag in self.tag_barcode_dict:
+            tag_barcodes = sorted(
+                barcode
+                for barcode in self.tag_barcode_dict[tag]
+                if barcode in df_cite.columns
+            )
+            if not tag_barcodes:
+                continue
+            df_cite[tag_barcodes].to_csv(
+                f"{self.cite_outdir}/{tag}_citeseq.mtx.gz",
+                sep="\t",
+                compression="gzip",
+            )
+
+    @utils.add_log
+    def split_dynaseq(self):
+        barcode_tag_dict = {}
+        for tag, barcodes in self.tag_barcode_dict.items():
+            for barcode in barcodes:
+                barcode_tag_dict[barcode] = tag
+
+        adata = sc.read_h5ad(self.dynaseq_h5ad)
+        adata.obs["tag"] = [
+            barcode_tag_dict.get(barcode, "Undetermined") for barcode in adata.obs_names
+        ]
+
+        out_h5ad = f"{self.dynaseq_outdir}/{self.sample}.h5ad"
+        adata.write(out_h5ad)
+
+        for suffix, matrix_dir in self.dynaseq_matrix_dirs.items():
+            dynaseq_matrix = CountMatrix.from_matrix_dir(matrix_dir)
+            for tag in self.tag_barcode_dict:
+                tag_barcodes = list(self.tag_barcode_dict[tag])
+                tag_matrix = dynaseq_matrix.slice_matrix_bc(tag_barcodes)
+                if tag_matrix is None:
+                    continue
+                out_matrix_dir = f"{self.dynaseq_outdir}/{tag}_{suffix}_{FILTERED_MATRIX_DIR_SUFFIX}/"
+                tag_matrix.to_matrix_dir(out_matrix_dir)
 
     @utils.add_log
     def run(self):
@@ -534,6 +625,10 @@ class Split_tag(Step):
         if self.args.split_atac:
             self.split_atac()
             self.plot_atac_umap()
+        if self.args.split_cite:
+            self.split_cite()
+        if self.args.split_dynaseq:
+            self.split_dynaseq()
 
 
 def split_tag(args):
@@ -580,6 +675,24 @@ def get_opts_split_tag(parser, sub_program):
     parser.add_argument(
         "--atac_dir",
         help="Match celescope atac directory. Required when --split_atac is specified.",
+    )
+    parser.add_argument(
+        "--split_cite",
+        help="If used, will split scRNA-Seq cite-seq UMI matrix according to tag assignment.",
+        action="store_true",
+    )
+    parser.add_argument(
+        "--cite_dir",
+        help="Match celescope citeseq directory. Required when --split_cite is specified.",
+    )
+    parser.add_argument(
+        "--split_dynaseq",
+        help="If used, will split scRNA-Seq dynaseq labeled and unlabeled matrix according to tag assignment, and add a `tag` column to the obs of the dynaseq h5ad file. The h5ad file is not split.",
+        action="store_true",
+    )
+    parser.add_argument(
+        "--dynaseq_dir",
+        help="Match celescope dynaseq directory. Required when --split_dynaseq is specified.",
     )
     if sub_program:
         parser.add_argument("--umi_tag_file", help="UMI tag file.", required=True)
