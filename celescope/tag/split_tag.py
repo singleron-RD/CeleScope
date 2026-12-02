@@ -20,6 +20,7 @@ from celescope.tools.step import Step, s_common
 from celescope.tools.__init__ import FILTERED_MATRIX_DIR_SUFFIX
 from celescope.__init__ import HELP_DICT
 from celescope.tools.matrix import CountMatrix
+from celescope.tools.plotly_plot import Umap_plot
 
 
 CHAIN = {"TCR": ["TRA", "TRB"], "BCR": ["IGH", "IGL", "IGK"]}
@@ -297,6 +298,7 @@ class Split_tag(Step):
             self.peak_count = glob.glob(
                 f"{args.atac_dir}/outs/*_filtered_peak_count.h5"
             )[0]
+            self.umap_coord = glob.glob(f"{args.atac_dir}/outs/umap_coord.tsv")[0]
 
     @utils.add_log
     def write_r2_fastq_files(self):
@@ -498,6 +500,18 @@ class Split_tag(Step):
                     barcodes=passed_barcodes,
                     datatype="Peak",
                 )
+    @utils.add_log
+    def plot_atac_umap(self):
+        df_umap = pd.read_csv(self.umap_coord, sep="\t")
+        df_umap = df_umap.rename(columns={"Unnamed: 0": "barcode"})
+        barcode_to_tag = {bc: tag for tag, barcodes in self.tag_barcode_dict.items() for bc in barcodes}
+        df_umap["tag"] = df_umap["barcode"].map(barcode_to_tag)
+        umap_cluster = Umap_plot(df_umap, "cluster")
+        umap_tag = Umap_plot(df_umap, "tag")
+        umap_cluster.get_plotly_div()
+        umap_tag.get_plotly_div()
+        umap_cluster._fig.write_html(f"{self.atac_outdir}/umap_cluster.html")
+        umap_tag._fig.write_html(f"{self.atac_outdir}/umap_tag.html")
 
     @utils.add_log
     def run(self):
@@ -514,6 +528,7 @@ class Split_tag(Step):
             self.split_fl_vdj()
         if self.args.split_atac:
             self.split_atac()
+            self.plot_atac_umap()
 
 
 def split_tag(args):
