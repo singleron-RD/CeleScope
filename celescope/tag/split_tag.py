@@ -500,6 +500,7 @@ class Split_tag(Step):
                     barcodes=passed_barcodes,
                     datatype="Peak",
                 )
+
     @utils.add_log
     def plot_atac_umap(self):
         df_umap = pd.read_csv(self.umap_coord, sep="\t")
