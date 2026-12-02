@@ -504,7 +504,11 @@ class Split_tag(Step):
     def plot_atac_umap(self):
         df_umap = pd.read_csv(self.umap_coord, sep="\t")
         df_umap = df_umap.rename(columns={"Unnamed: 0": "barcode"})
-        barcode_to_tag = {bc: tag for tag, barcodes in self.tag_barcode_dict.items() for bc in barcodes}
+        barcode_to_tag = {
+            bc: tag
+            for tag, barcodes in self.tag_barcode_dict.items()
+            for bc in barcodes
+        }
         df_umap["tag"] = df_umap["barcode"].map(barcode_to_tag)
         umap_cluster = Umap_plot(df_umap, "cluster")
         umap_tag = Umap_plot(df_umap, "tag")

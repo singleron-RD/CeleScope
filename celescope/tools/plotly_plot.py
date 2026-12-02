@@ -137,7 +137,7 @@ class Umap_plot(Plotly_plot):
             plot_bgcolor="#FFFFFF",
             hovermode="closest",
         )
-        
+
 
 class Tsne_plot(Plotly_plot):
     def __init__(self, df_tsne, feature_name, discrete=True):
