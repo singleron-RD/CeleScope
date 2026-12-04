@@ -1,3 +1,10 @@
+## [2.15.8] - 2026-12-04
+
+### `tag`
+- Added: `split_tag --split_atac` now also plots the ATAC UMAP from `{atac_dir}/outs/umap_coord.tsv`, colouring cells by cluster and by tag assignment, and writes `atac/umap_cluster.html` and `atac/umap_tag.html`.
+- Fixed: `split_tag --split_cite` could not find the citeseq UMI matrix produced by `multi_citeseq`, because it only looked for `{cite_dir}/*/outs/{sample}_citeseq.mtx.gz` while `count_cite` writes `*_citeseq.mtx.gz` directly under its step directory without an `outs/` level. The matrix is now searched in `{cite_dir}/outs/` first and then `{cite_dir}/*/` as a fallback.
+
+
 ## [2.15.7] - 2026-12-02
 
 ### `tag`

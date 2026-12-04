@@ -315,13 +315,18 @@ class Split_tag(Step):
                 sys.exit(f"--cite_dir does not exist: {args.cite_dir}")
             self.cite_outdir = f"{args.outdir}/cite/"
             utils.check_mkdir(self.cite_outdir)
-            cite_mtx_list = glob.glob(
-                f"{args.cite_dir}/*/outs/{args.sample}_citeseq.mtx.gz"
-            )
+            cite_mtx_list = []
+            for pattern in (
+                f"{args.cite_dir}/{OUTS_DIR}/{args.sample}_citeseq.mtx.gz",
+                f"{args.cite_dir}/*/{args.sample}_citeseq.mtx.gz",
+            ):
+                cite_mtx_list = sorted(glob.glob(pattern))
+                if cite_mtx_list:
+                    break
             if not cite_mtx_list:
                 sys.exit(
                     f"No citeseq matrix found in {args.cite_dir}: "
-                    f"expected *{OUTS_DIR}/{args.sample}_citeseq.mtx.gz "
+                    f"expected {args.sample}_citeseq.mtx.gz "
                     f"(run celescope citeseq first)"
                 )
             self.cite_mtx = cite_mtx_list[0]
