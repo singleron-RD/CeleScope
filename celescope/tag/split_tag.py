@@ -568,6 +568,7 @@ class Split_tag(Step):
         umap_tag.get_plotly_div()
         umap_cluster._fig.write_html(f"{self.atac_outdir}/umap_cluster.html")
         umap_tag._fig.write_html(f"{self.atac_outdir}/umap_tag.html")
+
     def split_cite(self):
         df_cite = pd.read_csv(self.cite_mtx, sep="\t", index_col=0)
         for tag in self.tag_barcode_dict:
