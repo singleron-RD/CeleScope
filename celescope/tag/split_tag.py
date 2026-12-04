@@ -212,15 +212,7 @@ def write_10X_h5(
 class Split_tag(Step):
     """
     ## Features
-    - Split scRNA-Seq fastq according to tag assignment.
-
-    ## Output
-    - `matrix/` Matrix files of each tag.(Optional)
-    - `cite/{tag}_citeseq.mtx.gz` Cite-seq UMI matrix of each tag.(Optional)
-    - `fastq/` Fastq files of each tag.(Optional)
-    - `dynaseq/{sample}.h5ad` Dynaseq h5ad file with a `tag` column in `obs`.(Optional)
-    - `dynaseq/{tag}_labeled_feature_bc_matrix/` Labeled matrix files of each tag.(Optional)
-    - `dynaseq/{tag}_unlabeled_feature_bc_matrix/` Unlabeled matrix files of each tag.(Optional)
+    - Split according to tag assignment.
     """
 
     def __init__(self, args, display_title=None):
@@ -317,8 +309,8 @@ class Split_tag(Step):
             utils.check_mkdir(self.cite_outdir)
             cite_mtx_list = []
             for pattern in (
-                f"{args.cite_dir}/{OUTS_DIR}/{args.sample}_citeseq.mtx.gz",
                 f"{args.cite_dir}/*/{args.sample}_citeseq.mtx.gz",
+                f"{args.cite_dir}/{args.sample}_citeseq.mtx.gz",
             ):
                 cite_mtx_list = sorted(glob.glob(pattern))
                 if cite_mtx_list:
@@ -332,13 +324,11 @@ class Split_tag(Step):
             self.cite_mtx = cite_mtx_list[0]
 
         if args.split_dynaseq:
-            if not utils.check_arg_not_none(args, "dynaseq_dir"):
-                sys.exit("must provide --dynaseq_dir to use --split_dynaseq")
-            if not os.path.isdir(args.dynaseq_dir):
-                sys.exit(f"--dynaseq_dir does not exist: {args.dynaseq_dir}")
+            if not utils.check_arg_not_none(args, "match_dir"):
+                sys.exit("must provide --match_dir to use --split_dynaseq")
             self.dynaseq_outdir = f"{args.outdir}/dynaseq/"
             utils.check_mkdir(self.dynaseq_outdir)
-            self.dynaseq_outs = f"{args.dynaseq_dir}/{OUTS_DIR}"
+            self.dynaseq_outs = f"{args.match_dir}/{OUTS_DIR}"
             self.dynaseq_h5ad = f"{self.dynaseq_outs}/{args.sample}.h5ad"
             if not os.path.isfile(self.dynaseq_h5ad):
                 sys.exit(
@@ -693,12 +683,8 @@ def get_opts_split_tag(parser, sub_program):
     )
     parser.add_argument(
         "--split_dynaseq",
-        help="If used, will split scRNA-Seq dynaseq labeled and unlabeled matrix according to tag assignment, and add a `tag` column to the obs of the dynaseq h5ad file. The h5ad file is not split.",
+        help="If used, will split scRNA-Seq dynaseq labeled and unlabeled matrix according to tag assignment, and add a `tag` column to the obs of the dynaseq h5ad file. The h5ad file is not split. `--match_dir` should be the celescope dynaseq directory.",
         action="store_true",
-    )
-    parser.add_argument(
-        "--dynaseq_dir",
-        help="Match celescope dynaseq directory. Required when --split_dynaseq is specified.",
     )
     if sub_program:
         parser.add_argument("--umi_tag_file", help="UMI tag file.", required=True)

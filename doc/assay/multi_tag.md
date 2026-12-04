@@ -397,13 +397,10 @@ If set, split scRNA-Seq CITE-Seq UMI matrix according to tag assignment. Require
 Match CeleScope CITE-Seq directory. Required when `--split_cite` is specified.
 
 `--split_dynaseq`
-If set, split scRNA-Seq DynaSeq labeled and unlabeled matrices according to tag assignment, and add a `tag` column to the `obs` of the DynaSeq h5ad file. The h5ad file itself is **not** split — a single copy covering all cells is written. Required input is `--dynaseq_dir`.
-
-`--dynaseq_dir`
-Match CeleScope DynaSeq directory. Required when `--split_dynaseq` is specified.
+If set, split scRNA-Seq DynaSeq labeled and unlabeled matrices according to tag assignment, and add a `tag` column to the `obs` of the DynaSeq h5ad file. The h5ad file itself is **not** split — a single copy covering all cells is written. The DynaSeq directory is taken directly from the 4th column of the mapfile (`--match_dir`), which must contain `outs/{sample}.h5ad`, `outs/labeled_feature_bc_matrix/` and `outs/unlabeled_feature_bc_matrix/`.
 
 `--match_dir`
-Match CeleScope scRNA-Seq directory. Required for `--split_fastq`. Also used as the fallback for matrix location when `--matrix_dir` is not provided.
+Match CeleScope scRNA-Seq directory. Required for `--split_fastq`. Also used as the fallback for matrix location when `--matrix_dir` is not provided. When `--split_dynaseq` is specified, `--match_dir` must be a CeleScope DynaSeq directory.
 
 `--matrix_dir`
 Match CeleScope scRNA-Seq matrix directory. Alternative to obtaining the matrix via `--match_dir`.

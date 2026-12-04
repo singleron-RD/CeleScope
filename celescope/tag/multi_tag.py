@@ -59,32 +59,34 @@ class Multi_tag(Multi):
         step = "split_tag"
         umi_tag_file = f'{self.outdir_dic[sample]["count_tag"]}/{sample}_umi_tag.tsv'
         cmd_line = self.get_cmd_line(step, sample)
+        self.check_cite_dir()
+        self.check_dynaseq_dir(self.col4_dict[sample])
         cmd = (
             f"{cmd_line} "
             f"--match_dir {self.col4_dict[sample]} "
             f"--umi_tag_file {umi_tag_file} "
         )
-        if self.args.split_cite:
-            cmd += f"--cite_dir {self.get_cite_dir(sample)} "
-        if self.args.split_dynaseq and self.is_dynaseq_match_dir(
-            self.col4_dict[sample]
-        ):
-            cmd += f"--dynaseq_dir {self.col4_dict[sample]} "
         self.process_cmd(cmd, step, sample, m=5, x=1)
 
-    @staticmethod
-    def get_cite_dir(sample):
-        return os.path.join(
-            os.path.dirname(os.path.abspath(sample)),
-            f"{os.path.basename(sample)}_cite",
-        )
+    def check_cite_dir(self):
+        if not self.args.split_cite:
+            return
+        if not self.args.cite_dir:
+            raise ValueError("must provide --cite_dir to use --split_cite")
+        if not os.path.isdir(self.args.cite_dir):
+            raise ValueError(f"--cite_dir does not exist: {self.args.cite_dir}")
 
-    @staticmethod
-    def is_dynaseq_match_dir(match_dir):
+    def check_dynaseq_dir(self, match_dir):
+        if not self.args.split_dynaseq:
+            return
         outs_dir = f"{match_dir}/{OUTS_DIR}"
         labeled_dir = f"{outs_dir}/{DYNA_MATRIX_DIR_SUFFIX[0]}"
         unlabeled_dir = f"{outs_dir}/{DYNA_MATRIX_DIR_SUFFIX[1]}"
-        return os.path.exists(labeled_dir) and os.path.exists(unlabeled_dir)
+        if not (os.path.exists(labeled_dir) and os.path.exists(unlabeled_dir)):
+            raise ValueError(
+                f"--match_dir is not a dynaseq directory: {match_dir} "
+                f"(expected {labeled_dir} and {unlabeled_dir})"
+            )
 
 
 def main():
