@@ -53,7 +53,7 @@ Required. The mapfile is a tab-delimited text file containing at least 4 columns
 * 1st column: FASTQ file prefix
 * 2nd column: FASTQ file directory
 * 3rd column: Sample name, which will be used as the prefix for all output files
-* 4th column: Required, matched directory (`match_dir`). The output directory path from the previously completed CeleScope scRNA-Seq run.
+* 4th column: Required, matched directory (`match_dir`). The output directory path from the previously completed CeleScope scRNA-Seq run (`multi_rna`). A directory produced by a CeleScope **DynaSeq** run (`dynaseq`) can also be used, because it follows the same output layout as the scRNA-Seq run (same `outs/` structure and `*_filtered_feature_bc_matrix`). This makes it convenient to run `multi_tag` on DynaSeq data and then use `--split_dynaseq` to split the DynaSeq matrices by tag.
 
 Example:
 
@@ -359,7 +359,7 @@ Split scRNA-Seq data according to tag assignment.
 
 #### Process
 
-Group cell barcodes by their assigned tag. For every tag, optionally split each requested data type: scRNA-Seq expression matrices (`--split_matrix`), FASTQ files (`--split_fastq`), aligned BAM files (`--split_bam`), VDJ count tables (`--split_vdj`), and full-length VDJ annotations (`--split_fl_vdj`). All split files follow the format of their input counterparts (e.g. 10x Genomics matrix format, coordinate-sorted BAM, VDJ confident-cell and clonotype tables). `Undetermined` and `Multiplet` are treated as regular tags and will also be split if present in the data.
+Group cell barcodes by their assigned tag. For every tag, optionally split each requested data type: scRNA-Seq expression matrices (`--split_matrix`), FASTQ files (`--split_fastq`), aligned BAM files (`--split_bam`), VDJ count tables (`--split_vdj`), full-length VDJ annotations (`--split_fl_vdj`), ATAC files (`--split_atac`), CITE-Seq UMI matrices (`--split_cite`), and DynaSeq matrices (`--split_dynaseq`). All split files follow the format of their input counterparts (e.g. 10x Genomics matrix format, coordinate-sorted BAM, VDJ confident-cell and clonotype tables). `Undetermined` and `Multiplet` are treated as regular tags and will also be split if present in the data. Only cell barcodes present in the corresponding input are retained; tags with no valid barcodes or no records in the input are skipped.
 
 #### Arguments
 
@@ -383,6 +383,24 @@ If set, split scRNA-Seq full-length VDJ annotation, FASTA, and clonotypes file a
 
 `--vdj_dir`
 Match CeleScope VDJ directory. Required when `--split_vdj` or `--split_fl_vdj` is specified.
+
+`--split_atac`
+If set, split scRNA-Seq ATAC `cell_qc` metrics, peak-count H5, and fragment file according to tag assignment. Required input is `--atac_dir`.
+
+`--atac_dir`
+Match CeleScope ATAC directory. Required when `--split_atac` is specified.
+
+`--split_cite`
+If set, split scRNA-Seq CITE-Seq UMI matrix according to tag assignment. Required input is `--cite_dir`.
+
+`--cite_dir`
+Match CeleScope CITE-Seq directory. Required when `--split_cite` is specified.
+
+`--split_dynaseq`
+If set, split scRNA-Seq DynaSeq labeled and unlabeled matrices according to tag assignment, and add a `tag` column to the `obs` of the DynaSeq h5ad file. The h5ad file itself is **not** split — a single copy covering all cells is written. Required input is `--dynaseq_dir`.
+
+`--dynaseq_dir`
+Match CeleScope DynaSeq directory. Required when `--split_dynaseq` is specified.
 
 `--match_dir`
 Match CeleScope scRNA-Seq directory. Required for `--split_fastq`. Also used as the fallback for matrix location when `--matrix_dir` is not provided.
@@ -420,3 +438,18 @@ Per-tag full-length VDJ files.
 * `{tag}_{seqtype}_contig.fasta` — FASTA of filtered contig sequences
 * `{tag}_{seqtype}_clonotypes.csv` — Clonotype table with columns `clonotype_id`, `cdr3s_aa`, `frequency`, and `proportion`
 * `{tag}_metrics.json` — VDJ annotation metrics (e.g. `Cells With Productive V-J Spanning Pair`, `Cells With TRA Contig`, etc.)
+
+`{outdir}/atac/` (when `--split_atac`)
+Per-tag ATAC files. Files are only written for tags with non-empty records in the input.
+* `{tag}_cell_qc_metrics.tsv` — Cell QC metrics table for cells of this tag
+* `{tag}_fragments.tsv.gz` + `{tag}_fragments.tsv.gz.tbi` — bgzip-compressed and tabix-indexed fragment file (bed format)
+* `{tag}_peak_count.h5` — 10x-style HDF5 peak-count matrix restricted to cells of this tag
+
+`{outdir}/cite/` (when `--split_cite`)
+Per-tag CITE-Seq UMI matrices:
+* `{tag}_citeseq.mtx.gz` — Tab-delimited CITE-Seq UMI matrix restricted to cells of this tag (tags without any overlapping cell barcode are skipped)
+
+`{outdir}/dynaseq/` (when `--split_dynaseq`)
+* `{sample}.h5ad` — A single DynaSeq h5ad file for the whole sample with an added `obs` column `tag` (cells not present in the tag assignment are labelled `Undetermined`); the h5ad is not split per tag
+* `{tag}_labeled_filtered_feature_bc_matrix/` — Per-tag labeled expression matrix in 10x Genomics format (`matrix.mtx.gz`, `barcodes.tsv.gz`, `features.tsv.gz`)
+* `{tag}_unlabeled_filtered_feature_bc_matrix/` — Per-tag unlabeled expression matrix in 10x Genomics format (`matrix.mtx.gz`, `barcodes.tsv.gz`, `features.tsv.gz`)
