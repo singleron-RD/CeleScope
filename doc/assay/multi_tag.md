@@ -53,7 +53,7 @@ Required. The mapfile is a tab-delimited text file containing at least 4 columns
 * 1st column: FASTQ file prefix
 * 2nd column: FASTQ file directory
 * 3rd column: Sample name, which will be used as the prefix for all output files
-* 4th column: Required, matched directory (`match_dir`). The output directory path from the previously completed CeleScope scRNA-Seq run (`multi_rna`). A directory produced by a CeleScope **DynaSeq** run (`dynaseq`) can also be used, because it follows the same output layout as the scRNA-Seq run (same `outs/` structure and `*_filtered_feature_bc_matrix`). This makes it convenient to run `multi_tag` on DynaSeq data and then use `--split_dynaseq` to split the DynaSeq matrices by tag.
+* 4th column: Required, matched directory (`match_dir`). The output directory path from the previously completed CeleScope scRNA-Seq run (`multi_rna`). A directory produced by a CeleScope **DynaSeq** run (`dynaseq`) can also be used, because it follows the same output layout as the scRNA-Seq run (same `outs/{sample}.h5ad` and `outs/` structure). This makes it convenient to run `multi_tag` on DynaSeq data and then use `--split_dynaseq` to split the DynaSeq matrices by tag.
 
 Example:
 
@@ -115,6 +115,76 @@ bash ./shell/{sample}.sh
 ```
 
 Please note that `./shell/{sample}.sh` must be executed from the working directory. It should not be run from inside the `shell` directory.
+
+---
+
+### Splitting CLindex + DynaSeq + CITE-Seq data
+
+When the same library is used for CLindex® multiplexing together with DynaSeq and CITE-Seq, the three assays must be run in a fixed order, because `multi_tag` reads the DynaSeq output as its reference and the CITE-Seq output as an optional split source.
+
+#### Step 1 — Run DynaSeq first
+
+```bash
+multi_dynaseq \
+  --mapfile ./dynaseq.mapfile \
+  --barcode_fasta ./CLindex_TAG.fasta \
+  --fq_pattern L25C15 \
+  --mod shell
+```
+
+This produces `/path/to/analysis/dynaseq/{sample}/`, whose `outs/` contains `{sample}.h5ad`, `labeled/` and `unlabeled/`. This directory becomes the 4th column of the `multi_tag` mapfile.
+
+#### Step 2 — Run CITE-Seq, using the DynaSeq directory as the 4th mapfile column
+
+```bash
+multi_citeseq \
+  --mapfile ./citeseq.mapfile \
+  --barcode_fasta ./CITE-seq_barcode.fasta \
+  --mod shell
+```
+
+The CITE-Seq mapfile uses the **DynaSeq** output directory as its 4th column, so that CITE-Seq counts are called on the same cell barcodes:
+
+```bash
+$ cat ./citeseq.mapfile
+citeseq	/path/to/fastq	{sample}	/path/to/analysis/dynaseq/{sample}
+```
+
+This produces `/path/to/analysis/citeseq/{sample}/`, whose `03.count_cite/` directory contains `{sample}_citeseq.mtx.gz`. This directory becomes the value of `--cite_dir` in Step 3.
+
+#### Step 3 — Run multi_tag with both split options
+
+```bash
+$ cat ./tag.mapfile
+tag	/path/to/fastq	{sample}	/path/to/analysis/dynaseq/{sample}
+
+$ cat ./run.sh
+multi_tag \
+  --mapfile ./tag.mapfile \
+  --barcode_fasta ./CLindex_TAG.fasta \
+  --fq_pattern L25C15 \
+  --outdir ./out \
+  --thread 16 \
+  --split_matrix \
+  --split_cite \
+  --cite_dir /path/to/analysis/citeseq/{sample}/03.count_cite \
+  --split_dynaseq \
+  --mod shell
+
+$ sh run.sh
+$ bash ./shell/{sample}.sh
+```
+
+Note the following when writing the command line:
+
+* The 4th column of `tag.mapfile` is the **DynaSeq** directory (the same value used as `match_dir` in Step 2). `multi_tag` forwards it as `--match_dir` to `count_tag`, `analysis_tag` and `split_tag`.
+* `--dynaseq_dir` no longer exists. `--split_dynaseq` takes its input from the 4th column, and `multi_tag` checks at script-generation time that the column really contains `outs/{sample}.h5ad`, `outs/labeled/` and `outs/unlabeled/`.
+* `--cite_dir` must be given explicitly when `--split_cite` is used, and the directory must exist at script-generation time. `multi_tag` validates it, and `split_tag` searches `{cite_dir}/{sample}_citeseq.mtx.gz` and `{cite_dir}/*/{sample}_citeseq.mtx.gz`.
+* The cell barcodes of the CITE-Seq matrix must match those of the DynaSeq h5ad. If Step 2 used a different `match_dir` (for example a plain `multi_rna` output), the barcode sets are disjoint, the intersection in `split_tag` is empty, and **no `cite/{tag}_citeseq.mtx.gz` file is produced at all** (tags with no overlapping barcodes are skipped silently).
+* Files are written to `{outdir}/{sample}/05.split_tag/`:
+  * `cite/{tag}_citeseq.mtx.gz` — per-tag CITE-Seq UMI matrix
+  * `dynaseq/{sample}.h5ad` — whole-sample h5ad with an added `obs` column `tag`
+  * `dynaseq/{tag}_labeled_filtered/` and `{tag}_unlabeled_filtered/` — per-tag DynaSeq matrices in 10x format
 
 ---
 
@@ -394,10 +464,10 @@ Match CeleScope ATAC directory. Required when `--split_atac` is specified.
 If set, split scRNA-Seq CITE-Seq UMI matrix according to tag assignment. Required input is `--cite_dir`.
 
 `--cite_dir`
-Match CeleScope CITE-Seq directory. Required when `--split_cite` is specified.
+Match CeleScope CITE-Seq directory. Required when `--split_cite` is specified; the directory must exist and must contain `{sample}_citeseq.mtx.gz`, either directly or one level down (`{cite_dir}/*/{sample}_citeseq.mtx.gz`). `multi_tag` validates the directory at script-generation time.
 
 `--split_dynaseq`
-If set, split scRNA-Seq DynaSeq labeled and unlabeled matrices according to tag assignment, and add a `tag` column to the `obs` of the DynaSeq h5ad file. The h5ad file itself is **not** split — a single copy covering all cells is written. The DynaSeq directory is taken directly from the 4th column of the mapfile (`--match_dir`), which must contain `outs/{sample}.h5ad`, `outs/labeled_feature_bc_matrix/` and `outs/unlabeled_feature_bc_matrix/`.
+If set, split scRNA-Seq DynaSeq labeled and unlabeled matrices according to tag assignment, and add a `tag` column to the `obs` of the DynaSeq h5ad file. The h5ad file itself is **not** split — a single copy covering all cells is written. The DynaSeq directory is taken directly from the 4th column of the mapfile (`--match_dir`), which must contain `outs/{sample}.h5ad`, `outs/labeled/` and `outs/unlabeled/`; there is no separate `--dynaseq_dir`. `multi_tag` validates the 4th column at script-generation time.
 
 `--match_dir`
 Match CeleScope scRNA-Seq directory. Required for `--split_fastq`. Also used as the fallback for matrix location when `--matrix_dir` is not provided. When `--split_dynaseq` is specified, `--match_dir` must be a CeleScope DynaSeq directory.
@@ -448,5 +518,5 @@ Per-tag CITE-Seq UMI matrices:
 
 `{outdir}/dynaseq/` (when `--split_dynaseq`)
 * `{sample}.h5ad` — A single DynaSeq h5ad file for the whole sample with an added `obs` column `tag` (cells not present in the tag assignment are labelled `Undetermined`); the h5ad is not split per tag
-* `{tag}_labeled_filtered_feature_bc_matrix/` — Per-tag labeled expression matrix in 10x Genomics format (`matrix.mtx.gz`, `barcodes.tsv.gz`, `features.tsv.gz`)
-* `{tag}_unlabeled_filtered_feature_bc_matrix/` — Per-tag unlabeled expression matrix in 10x Genomics format (`matrix.mtx.gz`, `barcodes.tsv.gz`, `features.tsv.gz`)
+* `{tag}_labeled_filtered/` — Per-tag labeled expression matrix in 10x Genomics format (`matrix.mtx.gz`, `barcodes.tsv.gz`, `features.tsv.gz`)
+* `{tag}_unlabeled_filtered/` — Per-tag unlabeled expression matrix in 10x Genomics format (`matrix.mtx.gz`, `barcodes.tsv.gz`, `features.tsv.gz`)
