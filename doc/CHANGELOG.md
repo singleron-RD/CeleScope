@@ -1,3 +1,9 @@
+## [2.15.10] - 2026-12-08
+
+### `space`
+- Added: new chemistry `space-ff-V1.1` for fresh frozen 144 * 144 spots, with whitelists `bc1.txt` and `bc2.txt` (144 barcodes each) and three linkers under `celescope/data/chemistry/space-ff-V1.1/`. `AutoSpace` now tests `space-ff` and `space-ff-V1.1` against the same 3' linker and reports whichever whitelist validates.
+
+
 ## [2.15.9] - 2026-12-04
 
 ### `tag`
