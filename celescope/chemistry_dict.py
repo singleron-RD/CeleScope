@@ -94,6 +94,12 @@ space_dict = {
         "bc": ["bc1.txt", "bc2.txt"],
         "linker": ["linker1.txt", "linker2.txt", "linker3.txt"],
     },
+    # fresh frozen 144 * 144 spots
+    "space-ff-V1.1": {
+        "pattern": "U12C8L8C8L8L16",
+        "bc": ["bc1.txt", "bc2.txt"],
+        "linker": ["linker1.txt", "linker2.txt", "linker3.txt"],
+    },
 }
 
 chemistry_dict = {
