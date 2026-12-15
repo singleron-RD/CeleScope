@@ -103,7 +103,7 @@ class Analysis(Tools_analysis):
         self.pca()
         self.neighbors()
         self.umap()
-        self.leiden(resolution=0.3)
+        self.leiden(resolution=self.args.resolution)
         self.add_cluster_plot()
 
         sc.pp.normalize_total(
@@ -343,6 +343,12 @@ def get_opts_analysis(parser, sub_program):
         help="Minimum number of genes expressed required for a cell to pass filtering.",
         type=int,
         default=1,
+    )
+    parser.add_argument(
+        "--resolution",
+        help="resolution for leiden clustering.",
+        type=float,
+        default=0.3,
     )
     parser.add_argument("--genomeDir", help=HELP_DICT["genomeDir"], required=True)
     if sub_program:
