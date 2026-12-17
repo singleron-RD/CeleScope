@@ -140,7 +140,7 @@ def starsolo(args):
 def get_opts_starsolo(parser, sub_program=True):
     tools_opts(parser, sub_program)
     parser.set_defaults(
-        outFilterMatchNmin=30,
+        outFilterMatchNmin=18,
         soloCellFilter="None",
     )
     if sub_program:
