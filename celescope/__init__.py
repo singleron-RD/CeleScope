@@ -1,6 +1,6 @@
 import os
 
-__VERSION__ = "2.15.10"
+__VERSION__ = "2.16.0"
 __version__ = __VERSION__
 
 ASSAY_LIST = [

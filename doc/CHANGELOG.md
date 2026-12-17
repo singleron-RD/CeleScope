@@ -1,3 +1,13 @@
+## [2.16.0] - 2026-12-17
+
+### `space`
+- Added: `space analysis --resolution` option (default `0.3`) so the Leiden clustering resolution is configurable instead of hard-coded.
+- Changed: `space starsolo` default `outFilterMatchNmin` lowered from 30 to 18, recovering short reads that were previously discarded as unmapped.
+- Fixed: `Starsolo` now matches the fresh-frozen chemistries by prefix instead of the exact string `space-ff`, so `space-ff-V1.1` receives the same `--clip5pNbases 20` trimming and reports Saturation like `space-ff`.
+
+### `chemistry`
+- Changed: Removed the 96 obsolete trailing sequences from the `GEXSCOPE-V3` third barcode whitelist `bc3.txt`.
+
 ## [2.15.10] - 2026-12-08
 
 ### `space`

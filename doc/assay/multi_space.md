@@ -2,17 +2,18 @@
 
 ## Overview
 
-The `space` pipeline processes spatially barcoded transcriptome data generated with Singleron spatial kits. It handles read demultiplexing, barcode/UMI extraction, genome alignment via STARsolo, in-tissue spot filtering, and downstream analysis with Scanpy. The pipeline is invoked through `multi_space`, which generates and optionally runs one shell script per sample.
+The `space` pipeline processes spatially barcoded transcriptome data generated with Singleron spatial kits. It handles read demultiplexing, barcode/UMI extraction, genome alignment via STARsolo, in-tissue spot filtering, and downstream analysis with Scanpy. The pipeline is invoked through `multi_space`, which generates and runs one shell script per sample.
 
-The pipeline supports three chemistries:
+The pipeline supports four chemistries:
 
 | Chemistry | Pattern (R1) | Description |
 |---|---|---|
 | `space-ff` | `U12-C8-L8-C8-L8-L16` | Fresh-frozen tissue; 96*96 spots |
+| `space-ff-V1.1` | `U12-C8-L8-C8-L8-L16` | Fresh-frozen tissue; 144*144 spots |
 | `space-ffpe` | `U12-C8-L8-C8-L8` | FFPE tissue, 96*96 spots |
-| `space-ffpe-V1.1` | `U12-C8-L8-C8-L8` | FFPE tissue, version 1.1 144*144 spots |
+| `space-ffpe-V1.1` | `U12-C8-L8-C8-L8` | FFPE tissue; 144*144 spots |
 
-Chemistry is auto-detected by default from the R1 read structure. For `space-ff`, the presence of the 16-nt linker 3 sequence `CTGTCTCTTATACACA` at positions 44–59 of R1 is the key signature.
+Chemistry is auto-detected by default from the R1 read structure. For fresh-frozen data (`space-ff` and `space-ff-V1.1`), the presence of the 16-nt linker 3 sequence `CTGTCTCTTATACACA` is the key signature.
 
 ---
 
@@ -156,7 +157,7 @@ The core alignment and quantification step. Key operations:
 
 1. **Read trimming**: A 12-nt poly(A) 3′ adapter (`AAAAAAAAAAAA`) is clipped from the 3′ end of reads.
 2. **STAR alignment**: Reads are aligned to the reference genome with STAR 2.7.11a in **STARsolo** mode.
-3. **Barcode/UMI extraction**: Two spot-barcode segments (positions 0–7 and 16–23 in R1, for `space-ff`) are matched against pre-defined whitelists allowing up to two mismatches in total per barcode (`soloCBmatchWLtype EditDist_2`). The UMI spans positions 32–43.
+3. **Barcode/UMI extraction**: Two spot-barcode segments (positions 0–7 and 16–23 in R1) are matched against pre-defined whitelists allowing up to two mismatches in total per barcode (`soloCBmatchWLtype EditDist_2`). The UMI spans positions 32–43. For fresh-frozen data the whitelists come from the detected chemistry (`space-ff` or `space-ff-V1.1`), so a V1.1 slide is counted against its 144*144 barcode set automatically.
 4. **Filtering disabled**: Automatic cell/spot calling is disabled (`--soloCellFilter None`) because spatial arrays have a fixed, known number of spots and every spot is expected to have some signal.
 5. **Multi-feature counting**: Reads are counted simultaneously at two feature levels:
    - `GeneFull_Ex50pAS`: pre-mRNA-permissive counts (a read is assigned to a gene if ≥50% of it overlaps an exon; intronic reads are also counted)
@@ -167,10 +168,6 @@ The core alignment and quantification step. Key operations:
 
 > **For FFPE chemistry**, the trimming differs: `--soloStrand Reverse --clip5pNbases 44` is applied instead, and only R1 is used as the genomic read (R2 is single-end placeholder).
 
-#### starsolo options (key parameters)
-
-
-Other less commonly used options: `--soloCBmatchWLtype` (barcode mismatch tolerance, default `EditDist_2`), `--report_soloFeature` (feature type used in the report, default `GeneFull_Ex50pAS`), `--outSAMtype` (default `BAM SortedByCoordinate`, set `None` to skip BAM), `--STAR_param` (additional raw STAR arguments), `--adapter_3p` (3′ adapter, default `AAAAAAAAAAAA`). `--pattern` and `--whitelist` are only needed with `--chemistry customized`.
 
 ### Step 3 — `mirna` (optional)
 
@@ -248,5 +245,3 @@ The `.h5ad` file produced by the `analysis` step (`outs/{sample}/analysis/rna.h5
 - `adata.obs["pct_counts_mito"]`: mitochondrial UMI fraction
 - `adata.obsm["X_pca"]`, `adata.obsm["X_umap"]`: PCA and UMAP embeddings
 - Spatial coordinates and image data are preserved in `adata.uns["spatial"]`
-
-

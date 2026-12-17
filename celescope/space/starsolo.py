@@ -20,7 +20,7 @@ class Starsolo(tools_Starsolo):
         if self.chemistry.startswith("space-ffpe"):
             self.extra_starsolo_args += " --soloStrand Reverse --clip5pNbases 44 "
             args.fq2 = args.fq1  # single end
-        elif self.chemistry == "space-ff":
+        elif self.chemistry.startswith("space-ff"):
             self.extra_starsolo_args += " --clip5pNbases 20 "
 
     @add_log
@@ -112,7 +112,7 @@ class Spots(Step):
 
         n_reads, q30_RNA, saturation = self.parse_summary()
 
-        if self.chemistry == "space-ff":
+        if self.chemistry.startswith("space-ff"):
             self.add_metric(
                 "Saturation",
                 saturation,
