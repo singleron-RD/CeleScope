@@ -1,3 +1,8 @@
+## [2.16.1] - 2026-12-21
+
+### `starsolo`
+- Fixed: `Mapping` always read exon/intron/antisense read statistics from `GeneFull_Ex50pAS` instead of from the directory of `--report_soloFeature`. Previously, when any other feature was reported, such as `GeneFull`, the exonic, intronic and antisense read statistics were reported as 0.
+
 ## [2.16.0] - 2026-12-17
 
 ### `space`

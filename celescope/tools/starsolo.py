@@ -32,6 +32,9 @@ MAX_CELL = 60000
 MIN_BEAD = 100000
 MAX_BEAD = 300000
 
+REGION_STATS_COLUMNS = ["exonic", "intronic", "exonicAS", "intronicAS"]
+REGION_STATS_DIR = "GeneFull_Ex50pAS"
+
 
 def create_pattern_args(pattern_dict: dict) -> dict:
     """Create starsolo args related to pattern and return as a dictionary."""
@@ -409,19 +412,24 @@ class Mapping(Step):
     def __init__(self, args, display_title=None):
         super().__init__(args, display_title=display_title)
         """
-        solo_dir must be GeneFull_Ex50pAS
-        column	GeneFull	Gene	GeneFull_Ex50pAS
-        exonic	0	17325	17653
-        intronic	0	0	12376
-        exonicAS	0	0	967
-        intronicAS	0	0	1658
-        countedU	0	16987	21711
-        featureU	21503	16988	21712
+        exon/intron/antisense statistics are only populated in GeneFull_Ex50pAS.
+        In GeneFull and Gene these columns are all 0, so they must be read from
+        GeneFull_Ex50pAS when other features are reported:
+        column        GeneFull        Gene    GeneFull_Ex50pAS
+        exonic        0       17325   17653
+        intronic      0       0       12376
+        exonicAS      0       0       967
+        intronicAS    0       0       1658
+        countedU      0       16987   21711
+        countedU is taken from the reported feature, not from GeneFull_Ex50pAS.
         """
-        solo_dir = f"{self.outdir}/{self.sample}_Solo.out/GeneFull_Ex50pAS"
+        solo_dir = f"{self.outdir}/{self.sample}_Solo.out/{args.report_soloFeature}"
         self.cellReadsStats = f"{solo_dir}/CellReads.stats"
+        self.regionStats = (
+            f"{self.outdir}/{self.sample}_Solo.out/{REGION_STATS_DIR}/CellReads.stats"
+        )
         self.filtered_matrix = f"{self.outs_dir}/{FILTERED_MATRIX_DIR_SUFFIX}"
-        self.counts_file = f"{solo_dir}/{COUNTS_FILE_NAME }"
+        self.counts_file = f"{solo_dir}/{COUNTS_FILE_NAME}"
         self.genome = MakeRef.get_config(args.genomeDir)["meta"]["genome_name"]
 
         self.outs = [self.counts_file]
@@ -439,6 +447,11 @@ class Mapping(Step):
             df_count.loc[cb, "mark"] = "CB"
         df_count.to_csv(self.counts_file, sep="\t", index=True)
 
+        region_stats = pd.read_csv(self.regionStats, sep="\t", header=0, index_col=0)
+        region_stats = region_stats.iloc[1:,]  # skip first line cb not pass whitelist
+        region_stats = region_stats.reindex(df.index)
+        for column in REGION_STATS_COLUMNS:
+            df[column] = region_stats[column].fillna(0).astype(int).values
         df = df.loc[
             :,
             [
